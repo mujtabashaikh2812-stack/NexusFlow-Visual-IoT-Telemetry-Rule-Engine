@@ -12,8 +12,15 @@ const { defaultRuleStore } = require('./core/ruleStore');
 const { defaultAuditLogger } = require('./core/auditLogger');
 const { validateRulePayload } = require('./middleware/ruleValidationMiddleware');
 const { defaultRateLimiter } = require('./middleware/rateLimiter');
+const {
+  securityHeadersMiddleware,
+  inputSanitizationMiddleware,
+  getSecurityStats,
+} = require('./middleware/security');
 
 const app = express();
+app.disable('x-powered-by');
+app.use(securityHeadersMiddleware());
 const server = http.createServer(app);
 
 // Initialize Socket.io real-time engine
@@ -33,9 +40,10 @@ app.use(
   })
 );
 
-// Standard Body Parsers
+// Standard Body Parsers & OWASP Input Sanitization
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(inputSanitizationMiddleware());
 
 // Health Check Gateway (Comprehensive Subsystem Status)
 const healthHandler = (req, res) => {
@@ -53,6 +61,7 @@ const healthHandler = (req, res) => {
       socketEngine: io ? 'online' : 'degraded',
       connectionRegistry: 'online',
       rateLimiter: 'online',
+      security: 'online',
     },
     telemetryStats: {
       activeOperators: stats.activeClients,
@@ -73,6 +82,11 @@ app.get('/healthz', healthHandler);
 // Public Stats Endpoint for Dashboard
 app.get('/api/system/stats', (req, res) => {
   res.status(200).json(defaultConnectionRegistry.getStats());
+});
+
+// OWASP Security Audit Metrics Endpoint
+app.get('/api/system/security/stats', (req, res) => {
+  res.status(200).json(getSecurityStats());
 });
 
 // Device Catalog Endpoint
