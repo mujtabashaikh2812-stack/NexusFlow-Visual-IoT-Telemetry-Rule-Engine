@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 const LiveValueContext = createContext({
   isConnected: false,
+  isAnomalyActive: false,
   values: {},
 });
 
@@ -22,10 +23,15 @@ function formatValue(value) {
   return Number(value.toFixed(2)).toString();
 }
 
-export function LiveValueProvider({ children, isConnected, values }) {
+export function LiveValueProvider({
+  children,
+  isConnected,
+  isAnomalyActive = false,
+  values,
+}) {
   return (
     <LiveValueContext.Provider
-      value={{ isConnected, values: values ?? {} }}
+      value={{ isConnected, isAnomalyActive, values: values ?? {} }}
     >
       {children}
     </LiveValueContext.Provider>

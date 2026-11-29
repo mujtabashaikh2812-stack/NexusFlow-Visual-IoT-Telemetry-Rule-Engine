@@ -12,6 +12,7 @@ export default function GlowingEdge({
   sourcePosition,
   targetPosition,
   markerEnd,
+  className,
   style,
   interactionWidth,
 }) {
@@ -24,7 +25,8 @@ export default function GlowingEdge({
     targetPosition,
     borderRadius: 12,
   });
-  const { isConnected, values } = useLiveValues();
+  const { isConnected, isAnomalyActive, values } = useLiveValues();
+  const edgeColor = isAnomalyActive ? "#ef4444" : "#38bdf8";
   const previousValues = useRef(values);
   const [pulseId, setPulseId] = useState(0);
 
@@ -43,8 +45,9 @@ export default function GlowingEdge({
       <BaseEdge
         id={id}
         path={edgePath}
-        markerEnd={markerEnd}
-        style={style}
+        markerEnd={markerEnd ? { ...markerEnd, color: edgeColor } : undefined}
+        className={`${className ?? ""}${isAnomalyActive ? " is-alert-active" : ""}`.trim()}
+        style={{ ...style, stroke: edgeColor }}
         interactionWidth={interactionWidth}
       />
       {pulseId > 0 && (
@@ -52,13 +55,13 @@ export default function GlowingEdge({
           <path
             key={`glow-${pulseId}`}
             d={edgePath}
-            className="glowing-edge-glow"
+            className={`glowing-edge-glow${isAnomalyActive ? " is-alert-active" : ""}`}
           />
           <path
             key={`dash-${pulseId}`}
             d={edgePath}
             pathLength="100"
-            className="glowing-edge-dash"
+            className={`glowing-edge-dash${isAnomalyActive ? " is-alert-active" : ""}`}
           />
           <circle
             key={`particle-${pulseId}`}

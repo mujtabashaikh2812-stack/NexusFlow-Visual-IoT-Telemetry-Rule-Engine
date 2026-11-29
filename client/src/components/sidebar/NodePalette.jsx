@@ -40,12 +40,20 @@ function handleDragStart(event, node) {
   event.dataTransfer.effectAllowed = "copy";
 }
 
-export default function NodePalette() {
+export default function NodePalette({
+  isOpen = false,
+  selectedNode = null,
+  onSelectNode,
+}) {
   return (
-    <aside className="node-palette" aria-label="Node palette">
+    <aside
+      className={`node-palette${isOpen ? " is-open" : ""}`}
+      id="node-palette"
+      aria-label="Node palette"
+    >
       <div className="palette-heading">
         <h2>Node palette</h2>
-        <p>Drag a node onto the canvas</p>
+        <p>Drag onto the canvas or tap a node, then tap the canvas to place it.</p>
       </div>
 
       <div className="palette-categories">
@@ -69,7 +77,18 @@ export default function NodePalette() {
                     type="button"
                     draggable
                     onDragStart={(event) => handleDragStart(event, node)}
-                    aria-label={`Drag ${node.label} node onto the canvas`}
+                    onPointerUp={(event) => {
+                      if (event.pointerType === "touch") {
+                        onSelectNode?.(node);
+                      }
+                    }}
+                    onClick={(event) => {
+                      if (event.detail === 0) {
+                        onSelectNode?.(node);
+                      }
+                    }}
+                    aria-pressed={selectedNode?.label === node.label}
+                    aria-label={`Select or drag ${node.label} node onto the canvas`}
                   >
                     <span className="palette-node-icon" aria-hidden="true">
                       <Icon size={15} />

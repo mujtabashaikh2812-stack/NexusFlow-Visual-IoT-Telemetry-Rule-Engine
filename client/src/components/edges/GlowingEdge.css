@@ -13,6 +13,19 @@
   stroke-width: 6;
 }
 
+.react-flow__edge-path.is-alert-active {
+  filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.45));
+}
+
+.glowing-edge-glow.is-alert-active {
+  filter: drop-shadow(0 0 6px #ef4444);
+  stroke: #ef4444;
+}
+
+.glowing-edge-dash.is-alert-active {
+  stroke: #fecaca;
+}
+
 .glowing-edge-dash {
   animation: glowing-edge-dash 850ms linear both;
   stroke: #e0e7ff;

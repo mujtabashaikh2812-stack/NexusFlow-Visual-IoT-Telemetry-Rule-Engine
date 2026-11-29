@@ -11,6 +11,33 @@ const NODE_TYPES = new Set([
   "output",
 ]);
 
+export function createCanvasNode(type, label, position) {
+  if (!label || !NODE_TYPES.has(type)) {
+    return null;
+  }
+
+  return {
+    id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    type,
+    position,
+    data:
+      type === "action"
+        ? {
+            label,
+            target: "SMS",
+            messageTemplate:
+              "Emergency: {{device}} {{sensorType}} is at {{value}}.",
+          }
+        : type === "source"
+          ? { label, device: "Turbine", sensorType: "Temperature" }
+          : type === "threshold"
+            ? { label, operator: ">", threshold: 80, currentValue: 76 }
+            : type === "transform"
+              ? { label, windowSeconds: 15 }
+              : { label },
+  };
+}
+
 export default function useCanvasDrop(setNodes) {
   const { screenToFlowPosition } = useReactFlow();
 
@@ -26,36 +53,16 @@ export default function useCanvasDrop(setNodes) {
       const type = event.dataTransfer.getData("application/reactflow");
       const label = event.dataTransfer.getData("application/reactflow-label");
 
-      if (!label || !NODE_TYPES.has(type)) {
+      const position = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+      const node = createCanvasNode(type, label, position);
+      if (!node) {
         return;
       }
 
-      setNodes((currentNodes) => [
-        ...currentNodes,
-        {
-          id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-          type,
-          position: screenToFlowPosition({
-            x: event.clientX,
-            y: event.clientY,
-          }),
-          data:
-            type === "action"
-              ? {
-                  label,
-                  target: "SMS",
-                  messageTemplate:
-                    "Emergency: {{device}} {{sensorType}} is at {{value}}.",
-                }
-              : type === "source"
-              ? { label, device: "Turbine", sensorType: "Temperature" }
-              : type === "threshold"
-                ? { label, operator: ">", threshold: 80, currentValue: 76 }
-                : type === "transform"
-                  ? { label, windowSeconds: 15 }
-                  : { label },
-        },
-      ]);
+      setNodes((currentNodes) => [...currentNodes, node]);
     },
     [screenToFlowPosition, setNodes],
   );

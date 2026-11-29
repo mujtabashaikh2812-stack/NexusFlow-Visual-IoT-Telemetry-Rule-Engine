@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { GitBranch, Network, Radio } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { GitBranch, Menu, Network, Radio, X } from "lucide-react";
 import AlertNotificationToast from "./components/alerts/AlertNotificationToast.jsx";
 import RuleCanvas from "./components/canvas/RuleCanvas.jsx";
 import DeviceFleetWidget from "./components/dashboard/DeviceFleetWidget.jsx";
@@ -11,6 +11,8 @@ import useTelemetryStream from "./hooks/useTelemetryStream.js";
 export default function App() {
   const graphRef = useRef({ nodes: [], edges: [] });
   const [persistenceStatus, setPersistenceStatus] = useState("Unsaved draft");
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [selectedPaletteNode, setSelectedPaletteNode] = useState(null);
   const {
     connectionError,
     connectionStatus,
@@ -26,6 +28,11 @@ export default function App() {
     error: "WebSocket error",
     disconnected: "Stream disconnected",
   }[connectionStatus];
+  const handlePaletteNodePlaced = useCallback(() => {
+    setSelectedPaletteNode(null);
+    setIsPaletteOpen(false);
+  }, []);
+
   return (
     <div className="app-shell">
       <AlertNotificationToast notification={lastRuleTriggered} />
@@ -91,13 +98,38 @@ export default function App() {
           </div>
         </section>
 
+        <button
+          className="palette-toggle"
+          type="button"
+          aria-expanded={isPaletteOpen}
+          aria-controls="node-palette"
+          onClick={() => setIsPaletteOpen((isOpen) => !isOpen)}
+        >
+          {isPaletteOpen ? <X size={16} /> : <Menu size={16} />}
+          {isPaletteOpen ? "Close nodes" : "Add node"}
+        </button>
         <div className="workspace-layout">
-          <NodePalette />
+          {isPaletteOpen && (
+            <button
+              className="palette-backdrop"
+              type="button"
+              aria-label="Close node palette"
+              onClick={() => setIsPaletteOpen(false)}
+            />
+          )}
+          <NodePalette
+            isOpen={isPaletteOpen}
+            selectedNode={selectedPaletteNode}
+            onSelectNode={setSelectedPaletteNode}
+          />
           <section className="canvas-frame" aria-label="Visual rule canvas">
             <RuleCanvas
               graphRef={graphRef}
               isConnected={connectionStatus === "connected"}
+              isAnomalyActive={Boolean(lastRuleTriggered)}
               liveValues={latestSensorValues}
+              selectedPaletteNode={selectedPaletteNode}
+              onPaletteNodePlaced={handlePaletteNodePlaced}
               onPersistenceChange={setPersistenceStatus}
             />
             <div className="canvas-hint">

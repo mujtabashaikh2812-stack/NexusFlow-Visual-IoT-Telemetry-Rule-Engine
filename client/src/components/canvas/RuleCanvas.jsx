@@ -9,10 +9,11 @@ import {
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  useReactFlow,
 } from "@xyflow/react";
 import CanvasControls from "./CanvasControls.jsx";
 import { isConnectionAllowed } from "./CustomConnectionLine.jsx";
-import useCanvasDrop from "./useCanvasDrop.js";
+import useCanvasDrop, { createCanvasNode } from "./useCanvasDrop.js";
 import GlowingEdge from "../edges/GlowingEdge.jsx";
 import ActionNode from "../nodes/ActionNode.jsx";
 import SourceNode from "../nodes/SourceNode.jsx";
@@ -96,7 +97,15 @@ function loadGraph() {
   }
 }
 
-function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange }) {
+function CanvasContent({
+  graphRef,
+  isConnected,
+  isAnomalyActive,
+  liveValues,
+  selectedPaletteNode,
+  onPaletteNodePlaced,
+  onPersistenceChange,
+}) {
   const [restoreResult] = useState(loadGraph);
   const [nodes, setNodes, onNodesChange] = useNodesState(
     restoreResult.graph.nodes,
@@ -111,6 +120,7 @@ function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange 
     return restoreResult.restored ? "Restored locally" : "Unsaved draft";
   });
   const skippedInitialSave = useRef(false);
+  const { screenToFlowPosition } = useReactFlow();
   graphRef.current = { nodes, edges };
 
   useEffect(() => {
@@ -135,6 +145,26 @@ function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange 
   }, [nodes, edges]);
 
   const { onDragOver, onDrop } = useCanvasDrop(setNodes);
+  const onPaneClick = useCallback(
+    (event) => {
+      if (!selectedPaletteNode) {
+        return;
+      }
+
+      const node = createCanvasNode(
+        selectedPaletteNode.type,
+        selectedPaletteNode.label,
+        screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+      );
+      if (!node) {
+        return;
+      }
+
+      setNodes((currentNodes) => [...currentNodes, node]);
+      onPaletteNodePlaced?.();
+    },
+    [onPaletteNodePlaced, screenToFlowPosition, selectedPaletteNode, setNodes],
+  );
   const onConnect = useCallback(
     (connection) => {
       if (!isConnectionAllowed(connection, nodes)) {
@@ -156,7 +186,11 @@ function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange 
   );
 
   return (
-    <LiveValueProvider isConnected={isConnected} values={liveValues}>
+    <LiveValueProvider
+      isConnected={isConnected}
+      isAnomalyActive={isAnomalyActive}
+      values={liveValues}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -165,6 +199,7 @@ function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange 
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onPaneClick={onPaneClick}
         isValidConnection={(connection) => isConnectionAllowed(connection, nodes)}
         onDragOver={onDragOver}
         onDrop={onDrop}
@@ -205,7 +240,10 @@ function CanvasContent({ graphRef, isConnected, liveValues, onPersistenceChange 
 export default function RuleCanvas({
   graphRef,
   isConnected,
+  isAnomalyActive,
   liveValues,
+  selectedPaletteNode,
+  onPaletteNodePlaced,
   onPersistenceChange,
 }) {
   return (
@@ -213,7 +251,10 @@ export default function RuleCanvas({
       <CanvasContent
         graphRef={graphRef}
         isConnected={isConnected}
+        isAnomalyActive={isAnomalyActive}
         liveValues={liveValues}
+        selectedPaletteNode={selectedPaletteNode}
+        onPaletteNodePlaced={onPaletteNodePlaced}
         onPersistenceChange={onPersistenceChange}
       />
     </ReactFlowProvider>

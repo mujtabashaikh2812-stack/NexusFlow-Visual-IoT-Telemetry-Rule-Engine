@@ -79,6 +79,56 @@ function ChartTooltip({ active, payload, label }) {
   );
 }
 
+function MobileMetricChart({ data, now, dataKey, label, color }) {
+  return (
+    <div className="telemetry-chart-mobile-item">
+      <h3>{label}</h3>
+      {data.length === 0 ? (
+        <div className="telemetry-empty">Waiting for telemetry samples…</div>
+      ) : (
+        <div className="telemetry-chart-mobile-plot">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 4, right: 6, bottom: 0, left: -20 }}>
+              <CartesianGrid stroke="#252e3d" strokeDasharray="3 5" vertical={false} />
+              <XAxis
+                dataKey="timestamp"
+                type="number"
+                scale="time"
+                domain={[now - WINDOW_MS, now]}
+                tickFormatter={formatTime}
+                tick={{ fill: "#788397", fontSize: 8 }}
+                axisLine={{ stroke: "#30394a" }}
+                tickLine={false}
+                minTickGap={30}
+              />
+              <YAxis
+                domain={["auto", "auto"]}
+                tick={{ fill: color, fontSize: 8 }}
+                axisLine={false}
+                tickLine={false}
+                tickCount={4}
+                width={34}
+              />
+              <Tooltip content={<ChartTooltip />} />
+              <Line
+                type="monotone"
+                dataKey={dataKey}
+                name={label}
+                stroke={color}
+                strokeWidth={2}
+                dot={false}
+                activeDot={{ r: 3, strokeWidth: 0 }}
+                isAnimationActive={false}
+                connectNulls
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TelemetryChart({ data, isConnected = false }) {
   const [demoData, setDemoData] = useState(() => createInitialSamples(Date.now()));
   const [now, setNow] = useState(() => Date.now());
@@ -236,6 +286,27 @@ export default function TelemetryChart({ data, isConnected = false }) {
             </LineChart>
           </ResponsiveContainer>
         )}
+      </div>
+
+      <div
+        className="telemetry-chart-mobile"
+        role="img"
+        aria-label="Separate temperature and vibration charts for the last 30 seconds"
+      >
+        <MobileMetricChart
+          data={chartData}
+          now={now}
+          dataKey="temperature"
+          label="Temperature (°C)"
+          color="#f0aa78"
+        />
+        <MobileMetricChart
+          data={chartData}
+          now={now}
+          dataKey="vibration"
+          label="Vibration (mm/s)"
+          color="#55d6a5"
+        />
       </div>
 
       <div className="telemetry-chart-footer">
