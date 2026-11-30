@@ -105,6 +105,7 @@ function CanvasContent({
   selectedPaletteNode,
   onPaletteNodePlaced,
   onPersistenceChange,
+  templateGraph,
 }) {
   const [restoreResult] = useState(loadGraph);
   const [nodes, setNodes, onNodesChange] = useNodesState(
@@ -113,6 +114,7 @@ function CanvasContent({
   const [edges, setEdges, onEdgesChange] = useEdgesState(
     restoreResult.graph.edges,
   );
+  const shouldFitTemplate = useRef(false);
   const [persistenceStatus, setPersistenceStatus] = useState(() => {
     if (restoreResult.error) {
       return `Restore failed: ${restoreResult.error}`;
@@ -120,8 +122,27 @@ function CanvasContent({
     return restoreResult.restored ? "Restored locally" : "Unsaved draft";
   });
   const skippedInitialSave = useRef(false);
-  const { screenToFlowPosition } = useReactFlow();
+  const { fitView, screenToFlowPosition } = useReactFlow();
   graphRef.current = { nodes, edges };
+
+  useEffect(() => {
+    if (!templateGraph) {
+      return;
+    }
+
+    shouldFitTemplate.current = true;
+    setNodes(templateGraph.nodes);
+    setEdges(templateGraph.edges);
+  }, [setEdges, setNodes, templateGraph]);
+
+  useEffect(() => {
+    if (!shouldFitTemplate.current) {
+      return;
+    }
+
+    shouldFitTemplate.current = false;
+    fitView({ padding: 0.3 });
+  }, [edges, fitView, nodes]);
 
   useEffect(() => {
     onPersistenceChange(persistenceStatus);
@@ -245,6 +266,7 @@ export default function RuleCanvas({
   selectedPaletteNode,
   onPaletteNodePlaced,
   onPersistenceChange,
+  templateGraph,
 }) {
   return (
     <ReactFlowProvider>
@@ -256,6 +278,7 @@ export default function RuleCanvas({
         selectedPaletteNode={selectedPaletteNode}
         onPaletteNodePlaced={onPaletteNodePlaced}
         onPersistenceChange={onPersistenceChange}
+        templateGraph={templateGraph}
       />
     </ReactFlowProvider>
   );

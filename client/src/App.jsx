@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from "react";
-import { GitBranch, Menu, Network, Radio, X } from "lucide-react";
+import { GitBranch, Menu, Network, Radio, Shapes, X } from "lucide-react";
 import AlertNotificationToast from "./components/alerts/AlertNotificationToast.jsx";
 import RuleCanvas from "./components/canvas/RuleCanvas.jsx";
 import DeviceFleetWidget from "./components/dashboard/DeviceFleetWidget.jsx";
 import TelemetryChart from "./components/dashboard/TelemetryChart.jsx";
 import Toolbar from "./components/header/Toolbar.jsx";
 import NodePalette from "./components/sidebar/NodePalette.jsx";
+import RuleTemplatesModal from "./components/templates/RuleTemplatesModal.jsx";
 import useTelemetryStream from "./hooks/useTelemetryStream.js";
 
 export default function App() {
@@ -13,6 +14,8 @@ export default function App() {
   const [persistenceStatus, setPersistenceStatus] = useState("Unsaved draft");
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [selectedPaletteNode, setSelectedPaletteNode] = useState(null);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [templateGraph, setTemplateGraph] = useState(null);
   const {
     connectionError,
     connectionStatus,
@@ -31,6 +34,13 @@ export default function App() {
   const handlePaletteNodePlaced = useCallback(() => {
     setSelectedPaletteNode(null);
     setIsPaletteOpen(false);
+  }, []);
+  const handleTemplateSelect = useCallback((graph) => {
+    setTemplateGraph(graph);
+    setIsTemplatesOpen(false);
+  }, []);
+  const handleTemplateClose = useCallback(() => {
+    setIsTemplatesOpen(false);
   }, []);
 
   return (
@@ -74,27 +84,37 @@ export default function App() {
               <h1 id="page-title">Rule canvas</h1>
               <p>Connect telemetry sources, operators, and actions.</p>
             </div>
-            <span
-              className="draft-badge"
-              data-state={
-                persistenceStatus.startsWith("Save failed") ||
-                persistenceStatus.startsWith("Restore failed")
-                  ? "error"
-                  : persistenceStatus === "Unsaved draft"
-                    ? "pending"
-                    : "saved"
-              }
-              role={
-                persistenceStatus.startsWith("Save failed") ||
-                persistenceStatus.startsWith("Restore failed")
-                  ? "alert"
-                  : "status"
-              }
-              title={persistenceStatus}
-            >
-              <span />
-              {persistenceStatus}
-            </span>
+            <div className="page-heading-actions">
+              <button
+                className="templates-button"
+                type="button"
+                onClick={() => setIsTemplatesOpen(true)}
+              >
+                <Shapes size={15} aria-hidden="true" />
+                Browse templates
+              </button>
+              <span
+                className="draft-badge"
+                data-state={
+                  persistenceStatus.startsWith("Save failed") ||
+                  persistenceStatus.startsWith("Restore failed")
+                    ? "error"
+                    : persistenceStatus === "Unsaved draft"
+                      ? "pending"
+                      : "saved"
+                }
+                role={
+                  persistenceStatus.startsWith("Save failed") ||
+                  persistenceStatus.startsWith("Restore failed")
+                    ? "alert"
+                    : "status"
+                }
+                title={persistenceStatus}
+              >
+                <span />
+                {persistenceStatus}
+              </span>
+            </div>
           </div>
         </section>
 
@@ -131,6 +151,7 @@ export default function App() {
               selectedPaletteNode={selectedPaletteNode}
               onPaletteNodePlaced={handlePaletteNodePlaced}
               onPersistenceChange={setPersistenceStatus}
+              templateGraph={templateGraph}
             />
             <div className="canvas-hint">
               <span className="hint-key">Drag</span> to move nodes
@@ -147,6 +168,11 @@ export default function App() {
           isConnected={connectionStatus === "connected"}
         />
       </main>
+      <RuleTemplatesModal
+        isOpen={isTemplatesOpen}
+        onClose={handleTemplateClose}
+        onSelectTemplate={handleTemplateSelect}
+      />
     </div>
   );
 }
