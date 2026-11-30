@@ -134,5 +134,10 @@ module.exports = {
   DEFAULT_LIMIT,
   MAX_LIMIT,
   getRecentReadings,
-  createQueryService
+  createQueryService,
+  // shared input checks and target resolution, reused by the aggregation pipelines (Day 14)
+  resolveCollection,
+  checkDeviceId,
+  checkSensorType,
+  checkNow
 };
