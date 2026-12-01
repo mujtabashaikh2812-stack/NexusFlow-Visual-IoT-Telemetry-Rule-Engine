@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@xyflow/react": "^12.8.5",
@@ -16,7 +17,10 @@
     "recharts": "^3.11.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.1.0",
+    "vitest": "^5.1.2",
     "vite": "^6.0.5"
   }
 }
