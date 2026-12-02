@@ -31,5 +31,46 @@
 
 ---
 
+## 💻 Frontend Quick Start
+
+The React/Vite visual rule canvas is in `client/`.
+
+```powershell
+cd client
+npm install
+npm run dev
+```
+
+The starter canvas uses React Flow with a dark CSS theme, draggable sample nodes,
+connectable edges, zoom and pan controls, and a minimap. Run `npm run build` in
+`client/` to verify the production bundle. The canvas saves validated node and
+edge snapshots in browser-local storage and restores them on reload; use
+**Export JSON** to download a portable copy of the complete graph.
+
+### WebSocket telemetry stream
+
+The client connects to `ws://localhost:3000` by default. Set `VITE_WS_URL` in
+`client/.env.local` to override the WebSocket server URL (use `wss://` for secure
+deployments). On connection, the client sends:
+
+```json
+{ "type": "subscribe", "channels": ["telemetry:stream", "rule:triggered"] }
+```
+
+The server should publish JSON event envelopes, for example
+`{"event":"telemetry:stream","data":{"deviceId":"turbine-01","deviceName":"Turbine 01","timestamp":"2026-11-23T12:00:00Z","sensorType":"temperature","value":82,"unit":"°C","status":"online","batteryLevel":87,"rssi":-61}}`
+and
+`{"event":"rule:triggered","data":{"ruleId":"overheat","message":"Temperature threshold exceeded"}}`.
+The client also accepts `channel` with a `payload`, or `type` with a `data` field.
+Telemetry events may be a temperature/vibration pair or individual sensor
+readings; individual readings are combined for the live chart. The connection
+status and latest rule trigger are shown in the dashboard. The device fleet
+panel uses reported device IDs, online/offline status, battery percentages
+(`batteryLevel`/`batteryPercent`/`battery`), and signal values (`rssi` in dBm
+or `signalStrength` with an optional `signalStrengthUnit`). Missing device
+metadata is shown as unavailable rather than replaced with sample values.
+
+---
+
 ## 📄 License
 This project is proprietary and confidential to **Infotact Solutions**.
