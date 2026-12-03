@@ -31,5 +31,19 @@
 
 ---
 
+## Run It Locally
+```bash
+npm install
+npm test                 # full test suite (uses a throwaway mongod when mongodb-memory-server is installed)
+npm run test:db          # connection manager tests only
+npm run smoke:db         # manual check against MONGODB_URI (falls back to in-memory if MongoDB is unreachable)
+npm run bench:ingest     # ingestion stress test
+npm run audit:ingest     # ingestion audit, writes docs/audit/mid-project-ingestion-scorecard.json
+npm run bench:compression
+```
+Copy `.env.example` to `.env` to change the database URI or the batch and retention settings. Day 1 database details are in `NEXUSFLOW_DB_SETUP.md`.
+
+---
+
 ## 📄 License
 This project is proprietary and confidential to **Infotact Solutions**.
