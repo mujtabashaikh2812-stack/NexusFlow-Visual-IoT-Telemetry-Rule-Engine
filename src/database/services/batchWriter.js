@@ -85,6 +85,27 @@ function extractWriteErrors(source) {
   }));
 }
 
+/**
+ * Batch positions whose outcome is unknown after a bulk error: not reported as a rejected
+ * reading and not listed as inserted in the partial result. With a rejected reading but no
+ * partial result, the other readings are taken as written, as before.
+ */
+function unconfirmedIndexes(err, writeErrors, size) {
+  const rejected = new Set(writeErrors.map((we) => we.index));
+  const inserted = err && err.result ? err.result.insertedIds : undefined;
+  const confirmed = new Set();
+  if (Array.isArray(inserted)) {
+    for (const item of inserted) if (item && Number.isInteger(item.index)) confirmed.add(item.index);
+  } else if (inserted && typeof inserted === 'object') {
+    for (const key of Object.keys(inserted)) confirmed.add(Number(key));
+  } else if (rejected.size > 0) {
+    for (let i = 0; i < size; i++) confirmed.add(i);
+  }
+  const unknown = [];
+  for (let i = 0; i < size; i++) if (!rejected.has(i) && !confirmed.has(i)) unknown.push(i);
+  return unknown;
+}
+
 class BatchWriter {
   constructor(target, options = {}) {
     if (!target) throw new TypeError('BatchWriter needs a collection, a function returning one, or a database connection');
@@ -301,7 +322,8 @@ class BatchWriter {
     const started = Date.now();
     if (reason === 'retry') this._stats.retries++;
     let writeErrors = null;
-    let inserted = batch.length;
+    let bulkError = null;
+    let unknown = []; // batch positions whose insert is not confirmed after a bulk error
     try {
       const collection = this._resolveCollection();
       const operations = batch.map((document) => ({ insertOne: { document } }));
@@ -315,6 +337,10 @@ class BatchWriter {
         this._requeue(batch, err);
         return { ok: false, written: 0, failed: 0 };
       }
+      // A bulk error can arrive with an empty writeErrors list and a partial result (connection
+      // dropped halfway). Readings the result does not confirm are kept for another attempt.
+      bulkError = err;
+      unknown = unconfirmedIndexes(err, writeErrors, batch.length);
     }
 
     const failedIndexes = new Set();
@@ -323,7 +349,7 @@ class BatchWriter {
       failedIndexes.add(we.index);
       this._deadLetter(batch[we.index], we);
     }
-    inserted = batch.length - failedIndexes.size;
+    const inserted = batch.length - failedIndexes.size - unknown.length;
 
     this._stats.written += inserted;
     this._stats.failed += failedIndexes.size;
@@ -331,6 +357,10 @@ class BatchWriter {
     this._stats.flushes[reason]++;
     this._stats.lastFlushAt = new Date();
     this._stats.lastFlushMs = Date.now() - started;
+    if (unknown.length > 0) {
+      this._requeue(unknown.map((i) => batch[i]), bulkError);
+      return { ok: false, written: inserted, failed: failedIndexes.size };
+    }
     if (this._consecutiveFailures > 0) {
       this._log('info', `database accepted writes again after ${this._consecutiveFailures} failed attempt(s)`);
     }

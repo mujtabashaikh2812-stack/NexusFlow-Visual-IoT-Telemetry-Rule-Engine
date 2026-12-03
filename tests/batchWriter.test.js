@@ -205,6 +205,38 @@ test('extractWriteErrors reads driver-style errors and returns null for other fa
   ]);
 });
 
+test('connection drop mid-bulk: readings without a confirmed insert are kept and retried, none are lost', async () => {
+  const inner = new InMemoryStore().collection(COLLECTION_NAME);
+  let calls = 0;
+  const col = {
+    async bulkWrite(ops, options) {
+      calls++;
+      if (calls > 1) return inner.bulkWrite(ops, options);
+      // Driver-style partial failure: the connection dropped after readings 0 and 1 were inserted.
+      const first = await inner.bulkWrite(ops.slice(0, 2), options);
+      const err = new Error('socket closed');
+      err.name = 'MongoBulkWriteError';
+      err.writeErrors = []; // the driver reports no per-reading errors for a dropped connection
+      err.result = { insertedIds: first.insertedIds };
+      throw err;
+    }
+  };
+  const w = writer(col, { batchSize: 4 });
+  try {
+    const points = [reading({ value: 101 }), reading({ value: 102 }), reading({ value: 103 }), reading({ value: 104 })];
+    points.forEach((p) => w.add(p));
+    assert.ok(await waitFor(async () => (await inner.countDocuments({})) === 4), 'all four readings should be stored');
+    const stored = (await inner.find({}).toArray()).map((d) => d.value).sort();
+    assert.deepEqual(stored, [101, 102, 103, 104]);
+    const s = w.getStats();
+    assert.equal(s.written, 4);
+    assert.equal(s.failed, 0);
+    assert.equal(w.getDeadLetters().length, 0);
+  } finally {
+    await w.close();
+  }
+});
+
 test('DB outage: readings are kept, retried with backoff and written when the database returns', async () => {
   const col = flakyCollection();
   col.down = true;
