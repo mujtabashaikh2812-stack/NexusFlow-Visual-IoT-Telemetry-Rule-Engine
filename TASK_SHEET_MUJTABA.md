@@ -127,5 +127,6 @@ As Team Lead and Systems Architect for Group 3, you own the **architectural spin
 - [x] Day 17: Cross-pod integration checkpoint 2 (React Flow visual canvas serialization to live glowing-wire WebSocket triggers).
 - [x] Day 18: Docker containerization and MongoDB time-series Docker Compose orchestration.
 - [x] Day 19: OWASP HTTP security headers, prototype-pollution guard, and domain-safe input sanitization.
-- [ ] Days 20–21: 20-day streak verification script and comprehensive regression stress suite.
+- [x] Day 20: High-concurrency IoT fleet load and stress testing harness (`tests/load/stressTest.js`).
+- [ ] Day 21: Comprehensive regression test report and API documentation.
 - [ ] Day 22: Grand integration merge into `main`, `v1.0.0` tag, and live deployment.
