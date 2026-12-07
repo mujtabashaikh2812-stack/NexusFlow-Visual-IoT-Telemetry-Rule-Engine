@@ -51,13 +51,23 @@ function parseSetting(label, raw, unitSeconds) {
  * The retention to apply, in whole seconds, or null when expiry is off.
  * Throws RangeError for a value that is not a positive number or 'off'.
  */
+/** A environment value with surrounding spaces removed, or undefined when it is missing or blank. */
+function envValue(env, name) {
+  const raw = env[name];
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 function resolveRetentionSeconds(options = {}) {
   const env = process.env;
+  const secondsEnv = envValue(env, 'TELEMETRY_RETENTION_SECONDS');
+  const daysEnv = envValue(env, 'TELEMETRY_RETENTION_DAYS');
   let parsed;
   if (options.expireAfterSeconds !== undefined) parsed = parseSetting('expireAfterSeconds', options.expireAfterSeconds, 1);
   else if (options.retentionDays !== undefined) parsed = parseSetting('retentionDays', options.retentionDays, SECONDS_PER_DAY);
-  else if (env.TELEMETRY_RETENTION_SECONDS) parsed = parseSetting('TELEMETRY_RETENTION_SECONDS', env.TELEMETRY_RETENTION_SECONDS, 1);
-  else if (env.TELEMETRY_RETENTION_DAYS) parsed = parseSetting('TELEMETRY_RETENTION_DAYS', env.TELEMETRY_RETENTION_DAYS, SECONDS_PER_DAY);
+  else if (secondsEnv !== undefined) parsed = parseSetting('TELEMETRY_RETENTION_SECONDS', secondsEnv, 1);
+  else if (daysEnv !== undefined) parsed = parseSetting('TELEMETRY_RETENTION_DAYS', daysEnv, SECONDS_PER_DAY);
   else parsed = { seconds: DEFAULT_RETENTION_SECONDS };
   return parsed.off ? null : parsed.seconds;
 }

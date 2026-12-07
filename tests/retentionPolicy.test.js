@@ -78,6 +78,12 @@ test("'off' disables expiry; nonsense is refused instead of silently using the d
   withEnv({ TELEMETRY_RETENTION_SECONDS: 'soon' }, () => assert.throws(() => resolveRetentionSeconds(), /TELEMETRY_RETENTION_SECONDS/));
 });
 
+test('a blank retention variable counts as not set, the same as the write profile', () => {
+  withEnv({ TELEMETRY_RETENTION_SECONDS: '   ' }, () => assert.equal(resolveRetentionSeconds(), 2592000));
+  withEnv({ TELEMETRY_RETENTION_SECONDS: ' ', TELEMETRY_RETENTION_DAYS: ' 7 ' }, () => assert.equal(resolveRetentionSeconds(), 604800));
+  withEnv({ TELEMETRY_RETENTION_DAYS: '\t' }, () => assert.equal(resolveRetentionSeconds(), 2592000));
+});
+
 test('in-memory fallback: apply and verify say nothing can expire by itself, nothing throws', async () => {
   const col = new InMemoryStore().collection(COLLECTION_NAME);
   const applied = await applyRetentionPolicy(col, { expireAfterSeconds: 3600 });
