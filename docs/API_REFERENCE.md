@@ -23,6 +23,7 @@
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/api/telemetry/ingest` | Ingests `{ deviceId, sensorType, value, unit, timestamp }` (`202 Accepted`). Enforces Token Bucket rate limiting (`429`) & backpressure load shedding (`503`), evaluates active AST rules, broadcasts to WebSockets, and logs audit traces. |
+| `POST` | `/api/telemetry/batch` | Bulk-ingests up to `500` readings (`{ readings: [...] }` or array) in a single HTTP request with partial-error reporting (`acceptedCount`, `rejectedCount`, `alertsTriggered`). |
 | `GET` | `/api/telemetry/rate-limit/stats` | Returns active device buckets, global token headroom, backpressure lag status, and top throttled devices. |
 | `POST` | `/api/telemetry/rate-limit/reset` | Resets rate-limit buckets globally or for a specific `{ deviceId }`. |
 

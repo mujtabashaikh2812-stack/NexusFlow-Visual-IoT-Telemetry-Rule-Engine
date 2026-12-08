@@ -97,29 +97,38 @@ app.get('/api/devices', (req, res) => {
   });
 });
 
-// Telemetry Ingestion Gateway (HTTP POST fallback with Token Bucket Rate Limiting)
-app.post('/api/telemetry/ingest', defaultRateLimiter.middleware(), (req, res) => {
-  const payload = req.body;
+const MAX_BATCH_READINGS = 500;
+
+/**
+ * Validates, broadcasts, evaluates against rules, and audits a single telemetry reading.
+ * @param {Object} payload
+ * @returns {{ reading: Object, evalResult: Object }}
+ */
+function processTelemetryReading(payload) {
   if (!payload || !payload.deviceId || typeof payload.value === 'undefined') {
-    return res.status(400).json({
-      error: 'BAD_REQUEST',
-      message: 'Invalid telemetry payload: deviceId and value are required',
-    });
+    const err = new Error('Invalid telemetry payload: deviceId and value are required');
+    err.code = 'BAD_REQUEST';
+    throw err;
+  }
+
+  const numericValue = Number(payload.value);
+  if (!Number.isFinite(numericValue)) {
+    const err = new Error(`Invalid telemetry value: "${payload.value}" must be a finite number`);
+    err.code = 'INVALID_TELEMETRY_VALUE';
+    throw err;
   }
 
   const reading = {
     deviceId: String(payload.deviceId),
     sensorType: payload.sensorType || 'generic',
-    value: Number(payload.value),
+    value: numericValue,
     unit: payload.unit || '',
     timestamp: payload.timestamp || new Date().toISOString(),
     quality: payload.quality || 'good',
   };
 
-  // Broadcast to connected dashboard clients
   broadcastTelemetry(reading);
 
-  // Evaluate reading across all active reactive rule pipelines
   const evalResult = defaultRuleEvaluator.evaluate(reading);
   if (evalResult.triggeredAlerts && evalResult.triggeredAlerts.length > 0) {
     for (const alert of evalResult.triggeredAlerts) {
@@ -127,7 +136,6 @@ app.post('/api/telemetry/ingest', defaultRateLimiter.middleware(), (req, res) =>
     }
   }
 
-  // Record high-resolution execution audit trace
   defaultAuditLogger.record({
     deviceId: reading.deviceId,
     sensorType: reading.sensorType,
@@ -137,15 +145,79 @@ app.post('/api/telemetry/ingest', defaultRateLimiter.middleware(), (req, res) =>
     durationMs: evalResult.totalExecutionTimeMs,
   });
 
+  return { reading, evalResult };
+}
+
+// Telemetry Ingestion Gateway (HTTP POST fallback with Token Bucket Rate Limiting)
+app.post('/api/telemetry/ingest', defaultRateLimiter.middleware(), (req, res) => {
+  try {
+    const { reading, evalResult } = processTelemetryReading(req.body);
+    return res.status(202).json({
+      status: 'accepted',
+      message: 'Telemetry reading queued and broadcasted',
+      reading,
+      evaluation: {
+        matchedRules: evalResult.matchedRules,
+        alertsTriggered: evalResult.triggeredAlerts.length,
+        alerts: evalResult.triggeredAlerts,
+      },
+    });
+  } catch (err) {
+    return res.status(400).json({
+      error: err.code || 'BAD_REQUEST',
+      message: err.message,
+    });
+  }
+});
+
+// Multi-Sensor Batch Telemetry Ingestion Endpoint (up to 500 readings per request)
+app.post('/api/telemetry/batch', defaultRateLimiter.middleware(), (req, res) => {
+  const startNs = process.hrtime.bigint();
+  const items = Array.isArray(req.body) ? req.body : (req.body && req.body.readings);
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({
+      error: 'BAD_REQUEST',
+      message: 'Batch payload must be a non-empty array or { readings: [...] }',
+    });
+  }
+
+  if (items.length > MAX_BATCH_READINGS) {
+    return res.status(400).json({
+      error: 'BATCH_TOO_LARGE',
+      message: `Batch size ${items.length} exceeds maximum limit of ${MAX_BATCH_READINGS} readings per request`,
+    });
+  }
+
+  let acceptedCount = 0;
+  let rejectedCount = 0;
+  const triggeredAlerts = [];
+  const errors = [];
+
+  for (let i = 0; i < items.length; i++) {
+    try {
+      const { evalResult } = processTelemetryReading(items[i]);
+      acceptedCount += 1;
+      if (evalResult.triggeredAlerts && evalResult.triggeredAlerts.length > 0) {
+        triggeredAlerts.push(...evalResult.triggeredAlerts);
+      }
+    } catch (err) {
+      rejectedCount += 1;
+      errors.push({ index: i, message: err.message });
+    }
+  }
+
+  const processingTimeMs = Math.round((Number(process.hrtime.bigint() - startNs) / 1e6) * 1000) / 1000;
+
   return res.status(202).json({
     status: 'accepted',
-    message: 'Telemetry reading queued and broadcasted',
-    reading,
-    evaluation: {
-      matchedRules: evalResult.matchedRules,
-      alertsTriggered: evalResult.triggeredAlerts.length,
-      alerts: evalResult.triggeredAlerts,
-    },
+    totalReceived: items.length,
+    acceptedCount,
+    rejectedCount,
+    alertsTriggered: triggeredAlerts.length,
+    alerts: triggeredAlerts,
+    errors,
+    processingTimeMs,
   });
 });
 
@@ -441,8 +513,38 @@ function startServer(port = config.port) {
   });
 }
 
+/**
+ * Gracefully drains HTTP connections, closes WebSocket engine, and stops background timers.
+ * @param {string} [signal='SIGTERM']
+ * @returns {Promise<{ signal: string, closed: boolean }>}
+ */
+async function gracefulShutdown(signal = 'SIGTERM') {
+  if (defaultRateLimiter && defaultRateLimiter.backpressureMonitor) {
+    defaultRateLimiter.backpressureMonitor.stopLagMonitor();
+  }
+  if (defaultRateLimiter && defaultRateLimiter.cleanupTimer) {
+    clearInterval(defaultRateLimiter.cleanupTimer);
+    defaultRateLimiter.cleanupTimer = null;
+  }
+
+  if (server.listening) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 2000);
+      if (typeof timer.unref === 'function') timer.unref();
+      server.close(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  return { signal, closed: true };
+}
+
 if (require.main === module) {
   startServer();
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM').then(() => process.exit(0)));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT').then(() => process.exit(0)));
 }
 
 module.exports = {
@@ -450,6 +552,8 @@ module.exports = {
   server,
   io,
   defaultRateLimiter,
+  processTelemetryReading,
   bootstrapRulesFromStore,
   startServer,
+  gracefulShutdown,
 };
