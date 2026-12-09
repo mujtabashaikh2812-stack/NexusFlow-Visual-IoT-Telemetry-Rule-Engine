@@ -39,6 +39,9 @@ export default function App() {
     setTemplateGraph(graph);
     setIsTemplatesOpen(false);
   }, []);
+  const handleGraphImport = useCallback((graph) => {
+    setTemplateGraph(graph);
+  }, []);
   const handleTemplateClose = useCallback(() => {
     setIsTemplatesOpen(false);
   }, []);
@@ -68,7 +71,7 @@ export default function App() {
               {connectionError}
             </span>
           )}
-          <Toolbar graphRef={graphRef} />
+          <Toolbar graphRef={graphRef} onImportGraph={handleGraphImport} />
           <span className="branch-badge">
             <GitBranch size={14} />
             dev-akhila

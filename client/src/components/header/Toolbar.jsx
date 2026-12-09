@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Download } from "lucide-react";
-import { serializeGraph } from "../../utils/graphSerializer.js";
+import { useRef, useState } from "react";
+import { Download, Upload } from "lucide-react";
+import { deserializeGraph, serializeGraph } from "../../utils/graphSerializer.js";
 
-export default function Toolbar({ graphRef }) {
+export default function Toolbar({ graphRef, onImportGraph }) {
   const [error, setError] = useState("");
+  const fileInputRef = useRef(null);
 
   function handleExport() {
     try {
@@ -29,8 +30,41 @@ export default function Toolbar({ graphRef }) {
     }
   }
 
+  async function handleImport(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    try {
+      onImportGraph(deserializeGraph(await file.text()));
+      setError("");
+    } catch (importError) {
+      setError(importError.message || "Unable to import the graph.");
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   return (
     <div className="toolbar">
+      <button
+        className="export-button"
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        aria-label="Import graph from JSON"
+        title="Import graph from JSON"
+      >
+        <Upload size={15} />
+        Import JSON
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleImport}
+        hidden
+      />
       <button
         className="export-button"
         type="button"
