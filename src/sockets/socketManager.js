@@ -5,7 +5,30 @@ const config = require('../config/serverConfig');
 const { defaultConnectionRegistry } = require('../core/connectionRegistry');
 const { defaultRuleEvaluator } = require('../core/ruleEvaluator');
 
+let WebSocketServer = null;
+try {
+  ({ WebSocketServer } = require('ws'));
+} catch (_) {
+  WebSocketServer = null;
+}
+
 let ioInstance = null;
+let rawWss = null;
+const rawWsClients = new Set();
+
+function broadcastRawWs(event, data) {
+  if (rawWsClients.size === 0) return;
+  const serialized = JSON.stringify({ event, data });
+  for (const client of rawWsClients) {
+    if (client.readyState === 1) {
+      try {
+        client.send(serialized);
+      } catch (_) {
+        rawWsClients.delete(client);
+      }
+    }
+  }
+}
 
 function initSocketServer(httpServer, options = {}) {
   const registry = options.connectionRegistry || defaultConnectionRegistry;
@@ -72,8 +95,8 @@ function initSocketServer(httpServer, options = {}) {
         quality: data.quality || 'good',
       };
 
-      // Broadcast to dashboard operators
-      io.to('operators').emit('telemetry:stream', reading);
+      // Broadcast to dashboard operators (Socket.io + raw WebSocket bridge)
+      broadcastTelemetry(reading);
 
       // Evaluate against active reactive rule engine pipelines
       const evalResult = defaultRuleEvaluator.evaluate(reading);
@@ -109,6 +132,38 @@ function initSocketServer(httpServer, options = {}) {
   });
 
   ioInstance = io;
+
+  // Attach lightweight raw WebSocket upgrade relay on /ws for direct browser WebSocket clients
+  if (WebSocketServer && httpServer && !httpServer.__nexusRawWsAttached) {
+    rawWss = new WebSocketServer({ noServer: true });
+    httpServer.__nexusRawWsAttached = true;
+
+    rawWss.on('connection', (ws) => {
+      rawWsClients.add(ws);
+      ws.on('close', () => rawWsClients.delete(ws));
+      ws.on('error', () => rawWsClients.delete(ws));
+    });
+
+    httpServer.on('upgrade', (req, socket, head) => {
+      if (req.url && req.url.startsWith('/ws')) {
+        rawWss.handleUpgrade(req, socket, head, (ws) => {
+          rawWss.emit('connection', ws, req);
+        });
+      }
+    });
+
+    httpServer.on('close', () => {
+      for (const client of rawWsClients) {
+        try {
+          client.close();
+        } catch (_) {
+          // ignore
+        }
+      }
+      rawWsClients.clear();
+    });
+  }
+
   return io;
 }
 
@@ -120,6 +175,7 @@ function broadcastTelemetry(reading) {
   if (ioInstance) {
     ioInstance.to('operators').emit('telemetry:stream', reading);
   }
+  broadcastRawWs('telemetry:stream', reading);
 }
 
 function broadcastAlert(alertData) {
@@ -129,6 +185,7 @@ function broadcastAlert(alertData) {
     }
     ioInstance.to('alerts:all').emit('rule:triggered', alertData);
   }
+  broadcastRawWs('rule:triggered', alertData);
 }
 
 module.exports = {

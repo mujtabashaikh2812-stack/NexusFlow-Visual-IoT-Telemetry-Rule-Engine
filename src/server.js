@@ -125,6 +125,9 @@ function processTelemetryReading(payload) {
     unit: payload.unit || '',
     timestamp: payload.timestamp || new Date().toISOString(),
     quality: payload.quality || 'good',
+    ...(payload.status ? { status: String(payload.status) } : {}),
+    ...(typeof payload.batteryLevel === 'number' ? { batteryLevel: payload.batteryLevel } : {}),
+    ...(typeof payload.rssi === 'number' ? { rssi: payload.rssi } : {}),
   };
 
   broadcastTelemetry(reading);

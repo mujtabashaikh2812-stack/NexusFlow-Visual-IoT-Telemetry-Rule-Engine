@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "simulate": "node src/simulator/hardwareSimulator.js",
     "test": "node --test",
     "test:unit": "node --test tests/*.test.js",
     "test:load": "node --test tests/load/stressTest.js"
