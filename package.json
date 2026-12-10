@@ -10,7 +10,8 @@
     "smoke:db": "node src/database/smokeTest.js",
     "bench:ingest": "node src/benchmarks/ingestionStressTest.js",
     "audit:ingest": "node src/benchmarks/ingestionAudit.js",
-    "bench:compression": "node src/benchmarks/compressionAudit.js"
+    "bench:compression": "node src/benchmarks/compressionAudit.js",
+    "verify:alerts": "node src/database/services/alertHistory.verify.js"
   },
   "dependencies": {
     "mongoose": "^8.9.5"

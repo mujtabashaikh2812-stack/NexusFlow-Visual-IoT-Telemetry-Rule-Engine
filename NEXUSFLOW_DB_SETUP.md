@@ -94,3 +94,30 @@ The code reads the real process environment (there is no dotenv dependency); to 
 ## Honest note
 
 The in-memory store keeps everything in process memory and loses all data when the process exits. It is a development and CI aid so code can run without a database installed. It is not a database and must not be relied on to keep telemetry.
+
+## Alert cooldown history
+
+File: `src/database/services/alertHistory.js`. It remembers every alert that was sent for one rule, device and channel, so the same alert does not go out on every reading while a value stays over its limit. It records and gates dispatches only; it never sends an SMS, webhook or email itself.
+
+Collection: `alert_history`. Each record has `ruleId`, `deviceId`, `channel` (`sms`, `webhook` or `email`), `triggerValue`, `threshold`, `dispatchedAt` and `cooldownMs`. Lookups use one index, `alert_history_cooldown_lookup` on `ruleId`, `deviceId`, `channel` and `dispatchedAt` (newest first), created the first time the store touches the collection.
+
+Window: the default is 300000 ms (5 minutes). `ALERT_COOLDOWN_MS` changes it for every store; a `cooldownMs` option changes it for one store; a `cooldownMs` field on one call changes it for that call only. A dispatch exactly one window old is allowed again. A blank `ALERT_COOLDOWN_MS` counts as not set; a bad value stops the store from being built with a clear error.
+
+How the dispatcher uses it:
+
+- `shouldDispatch(payload)`: asks before sending. Returns `allowed: true` or `allowed: false` with `remainingMs`. It writes nothing.
+- `recordDispatch(payload)`: writes the record after a successful send. Returns 201, or 409 when the same alert is still inside its window (it is not written again).
+- `isCoolingDown({ ruleId, deviceId, channel, now? })`: a read-only check.
+- `clearHistory(filter)`: removes matching records. An empty filter is refused (400), so the whole history cannot be wiped by accident.
+
+Status codes: 200 ok, 201 recorded, 400 invalid input (the message names the field), 409 still cooling down, 503 the database could not be reached. A 503 never throws and never logs a connection string.
+
+Limits: the check and the write are two steps, so two processes sending the same alert at the same moment could both get through. The store is built for one process. If several workers send alerts, they need a shared lock around the check and the write before this is safe for them.
+
+Manual check (uses a temporary collection and drops it afterwards; the real `alert_history` is not touched):
+
+```
+npm run verify:alerts
+```
+
+It prints the connection mode (`mongodb` or `memory`), each step, and `RESULT: all checks passed` or `RESULT: some checks failed`. If no database is reachable it falls back to the in-memory store after about 2 seconds.
