@@ -121,3 +121,35 @@ npm run verify:alerts
 ```
 
 It prints the connection mode (`mongodb` or `memory`), each step, and `RESULT: all checks passed` or `RESULT: some checks failed`. If no database is reachable it falls back to the in-memory store after about 2 seconds.
+
+## Database health exporter
+
+File: `src/database/services/dbHealthCheck.js`. It builds one health report for the database: whether the connection is up, how many documents each important collection holds, and how long a small write takes. A web route can return the report as JSON. The module never binds a port and does not import a web framework: `registerHealthCheckRoute(handlers, basePath)` attaches a handler to any router that has a `get(path, handler)` method, and the caller owns the server. The default path is `/api/health/database`.
+
+Body fields:
+
+- `status`: `ok`, `degraded` or `down` (see below).
+- `mode`: `mongodb` (real database), `memory` (in-memory fallback, also used while reconnecting) or `disconnected`.
+- `connection`: `{ state, host, database }`. `state` is the raw connection state (`mongodb`, `reconnecting`, `memory` or `disconnected`). `host` never includes credentials.
+- `collections`: one `{ name, count }` per collection. `count` is `null` when the read failed, never `0`.
+- `collectionErrors`: `{ name, message }` for each failed read or failed write probe. Messages are redacted.
+- `writeLatency`: `{ samples, minMs, avgMs, p95Ms, maxMs }` in milliseconds, or `null` when no probe ran.
+- `checkedAt`: the time of the check (ISO text). `uptimeSeconds`: seconds since the current connection was made, or `null`. `version`: the body shape version (1).
+
+Statuses:
+
+- `down`: the database is disconnected, or every collection read failed.
+- `degraded`: the average write is above 50 ms, or any collection read or write probe failed. The service is still usable.
+- `ok`: everything else.
+
+HTTP-like codes: 200 for `ok` and `degraded`, 503 for `down`. The check never throws. If something unexpected fails inside the check, the result is 503 with `{ "status": "down", "error": "<redacted>" }`. No connection string ever reaches the body.
+
+Write probe: the check inserts a few small documents into its own collection, `db_health_probe`, times each insert, and then deletes exactly the documents it wrote. The number of probes is 5 by default and is set by `DB_HEALTH_WRITE_SAMPLES` (0 turns the probe off, the maximum is 100). Probe writes do not touch the real collections.
+
+Manual check (uses temporary collections and drops them afterwards):
+
+```
+npm run verify:health
+```
+
+It prints PASS or FAIL for each check, the full health body as JSON, the number of checks run, and `RESULT: all checks passed` or `RESULT: some checks failed`. With no MongoDB reachable it uses the in-memory fallback, so it also runs on a laptop with no database.
