@@ -12,7 +12,9 @@
     "audit:ingest": "node src/benchmarks/ingestionAudit.js",
     "bench:compression": "node src/benchmarks/compressionAudit.js",
     "verify:alerts": "node src/database/services/alertHistory.verify.js",
-    "verify:health": "node src/database/services/dbHealthCheck.verify.js"
+    "verify:health": "node src/database/services/dbHealthCheck.verify.js",
+    "seed:fleet": "node scripts/seedFleet.js",
+    "seed:rules": "node scripts/seedRules.js"
   },
   "dependencies": {
     "mongoose": "^8.9.5"

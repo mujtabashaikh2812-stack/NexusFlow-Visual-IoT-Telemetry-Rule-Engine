@@ -153,3 +153,24 @@ npm run verify:health
 ```
 
 It prints PASS or FAIL for each check, the full health body as JSON, the number of checks run, and `RESULT: all checks passed` or `RESULT: some checks failed`. With no MongoDB reachable it uses the in-memory fallback, so it also runs on a laptop with no database.
+
+## Seed scripts (demo fleet and preset rules)
+
+Two scripts fill the database with the demo fleet and the five preset rules. They are safe to run again and again.
+
+- `npm run seed:fleet` adds the 20 demo devices (TURBINE-01 to TURBINE-05, BOILER-01 to BOILER-04, VIBRATION-01 to VIBRATION-04, ENV-01 to ENV-04, PUMP-01 to PUMP-03). Statuses: 14 online, 3 offline, 2 maintenance, 1 retired.
+- `npm run seed:rules` adds the five preset rules: high-temp-alarm (temperature above 80 C), vibration-critical (vibration above 10 mm/s), pressure-drop-warning (pressure below 4 bar), humidity-high (humidity above 70 %) and flow-stall (flow below 5 L/min). They are switched off.
+
+Options (added after `--`, for example `npm run seed:fleet -- --dry-run`):
+
+- `--dry-run`: shows the plan and writes nothing. It does not connect to a database.
+- `--prune` (fleet only): also removes old demo devices whose ids look like the seeded ones and are no longer in the list. Other devices are never removed. Cannot be combined with `--dry-run`.
+- `--activate` (rules only): also switches the five presets on.
+- `--json`: prints the counts as one JSON line. `--help`: prints the usage line.
+- `--target=<database name>` and `--allow-remote`: needed only for a database that is not on this machine. `--allow-remote` also needs `SEED_CONFIRM=yes` in the environment. Passwords are never printed.
+
+What a re-run does: a device or rule that already exists is set back to the list. A device's last reading time (`lastSeenAt`) is never written, so it is kept. A rule's version and its on or off switch are kept unless `--activate` is used. No telemetry readings are written, and nothing is deleted except with `--prune`.
+
+Exit codes: 0 when the run worked or was a dry run, 2 for bad options or a refused target, 1 when the database cannot be reached or a write fails.
+
+Checks: `npm run seed:fleet -- --dry-run` and `npm run seed:rules -- --dry-run` need no database. The real-database test in `tests/seedScripts.test.js` starts a temporary MongoDB and skips with a visible message if it cannot start.
