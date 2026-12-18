@@ -1,0 +1,54 @@
+# NexusFlow: local MongoDB replica set (3 members) for development and failover practice.
+#
+# Start:   docker compose -f docker/mongo-replica-set.yml up -d
+# Stop:    docker compose -f docker/mongo-replica-set.yml down        (keeps the data volumes)
+# Reset:   docker compose -f docker/mongo-replica-set.yml down -v    (deletes the data volumes)
+#
+# This file does NOT initiate the replica set. Run the one-time step in
+# docs/DATABASE_SCALING.md (rs.initiate) after the containers are up.
+#
+# Development only: no authentication and no TLS. Do not expose these ports
+# outside this machine, and do not point production traffic at this file.
+# Ports are bound to 127.0.0.1 so only this computer can reach them.
+#
+# Each member listens on its own port (27017, 27018, 27019) inside the container
+# and on the same port on the host, so the member addresses in rs.initiate work
+# both between containers and from the host.
+
+name: nexusflow-mongo-rs
+
+services:
+  mongo1:
+    image: mongo:7.0
+    container_name: nexusflow-mongo1
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo1-data:/data/db
+    restart: unless-stopped
+
+  mongo2:
+    image: mongo:7.0
+    container_name: nexusflow-mongo2
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports:
+      - "127.0.0.1:27018:27018"
+    volumes:
+      - mongo2-data:/data/db
+    restart: unless-stopped
+
+  mongo3:
+    image: mongo:7.0
+    container_name: nexusflow-mongo3
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    ports:
+      - "127.0.0.1:27019:27019"
+    volumes:
+      - mongo3-data:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
