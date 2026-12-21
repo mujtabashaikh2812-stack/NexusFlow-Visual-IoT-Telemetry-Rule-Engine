@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test",
     "test:db": "node --test tests/dbConnection.test.js",
+    "test:suite": "node --test tests/databaseSuite.test.js",
     "smoke:db": "node src/database/smokeTest.js",
     "bench:ingest": "node src/benchmarks/ingestionStressTest.js",
     "audit:ingest": "node src/benchmarks/ingestionAudit.js",

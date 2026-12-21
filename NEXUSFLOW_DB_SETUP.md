@@ -174,3 +174,19 @@ What a re-run does: a device or rule that already exists is set back to the list
 Exit codes: 0 when the run worked or was a dry run, 2 for bad options or a refused target, 1 when the database cannot be reached or a write fails.
 
 Checks: `npm run seed:fleet -- --dry-run` and `npm run seed:rules -- --dry-run` need no database. The real-database test in `tests/seedScripts.test.js` starts a temporary MongoDB and skips with a visible message if it cannot start.
+
+## End-to-end database suite
+
+`tests/databaseSuite.test.js` is one file that walks the whole database path in five phases, in order. Run it with:
+
+```
+npm run test:suite
+```
+
+- Phase A (real MongoDB): creates `telemetry_points` as a time-series collection (time field `timestamp`, meta field `metadata`, granularity seconds), builds the two required compound indexes, and checks them. It also reports the server version.
+- Phase B (real MongoDB): writes 1000 readings from 20 devices through the batch writer. Checks that every batch is no larger than the batch size and that no reading is lost. An invalid reading is refused before it is written. A row the server rejects is reported by its position, and the good rows in the same batch are still stored.
+- Phase C (retention): applies a 1-second window, verifies it, and reads it back. Then it checks that the server removes an old reading on its own while a reading stamped later than now is kept. The real expiry check waits up to 60 seconds. On a slow machine it may skip with a visible message; the policy checks above it still run. The in-memory pruner is tested with a fixed clock, so it is always deterministic.
+- Phase D (rule audit log): stores five audit entries over three rules and two devices, then checks newest-first order, filters by rule and device, counts, an unknown rule (empty list), a full round trip of one entry, and the 64-character limit on action names.
+- Phase E (no database needed): repeats the batch and audit checks on the in-memory store, and checks that the health report says `ok` in memory mode.
+
+The real MongoDB tests use a temporary server (the same one as the other database tests). If it cannot start, those tests skip with the reason shown. Phase E always runs, so the suite still proves something on a machine with no database.
