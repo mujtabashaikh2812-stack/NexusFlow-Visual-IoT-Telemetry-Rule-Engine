@@ -26,8 +26,8 @@ Rows without a commit show the planned sheet date and a status.
 | 18 | 2026-12-11 | dc9564f | services/dbHealthCheck.js, dbHealthCheck.verify.js, dbHealthCheck.test.js, package.json, .env.example, setup guide, docs/SPRINT_PROGRESS.md | 272 | Database health exporter |
 | 19 | 2026-12-15 | be82220 | scripts/seedFleet.js, scripts/seedRules.js, scripts/seedCommon.js, tests/seedScripts.test.js, package.json, NEXUSFLOW_DB_SETUP.md, .env.example, docs/SPRINT_PROGRESS.md | 299 | Seed scripts |
 | 20 | 2026-12-18 | b951cfd | docker/mongo-replica-set.yml, docs/DATABASE_SCALING.md, tests/scalingBlueprint.test.js, docs/SPRINT_PROGRESS.md | 310 | Docker and scaling notes |
-| 21 | 2026-12-21 | pending (this commit) | tests/databaseSuite.test.js, package.json, NEXUSFLOW_DB_SETUP.md, docs/SPRINT_PROGRESS.md | 323 | Database test suite |
-| 22 | planned 2026-12-02 | not started | Final integration | not started | Final integration |
+| 21 | 2026-12-21 | 9f0fec8 | tests/databaseSuite.test.js, package.json, NEXUSFLOW_DB_SETUP.md, docs/SPRINT_PROGRESS.md | 323 | Database test suite |
+| 22 | 2026-12-23 | pending (this commit) | docs/DAY22_CERTIFICATION.md, tools/branchCertification.js, tests/certification.test.js, package.json, NEXUSFLOW_DB_SETUP.md, docs/SPRINT_PROGRESS.md | 335 | Final integration |
 
 ## Commits that are not sprint days
 

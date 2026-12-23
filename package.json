@@ -15,7 +15,8 @@
     "verify:alerts": "node src/database/services/alertHistory.verify.js",
     "verify:health": "node src/database/services/dbHealthCheck.verify.js",
     "seed:fleet": "node scripts/seedFleet.js",
-    "seed:rules": "node scripts/seedRules.js"
+    "seed:rules": "node scripts/seedRules.js",
+    "certify": "node tools/branchCertification.js"
   },
   "dependencies": {
     "mongoose": "^8.9.5"

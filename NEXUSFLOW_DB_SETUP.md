@@ -190,3 +190,19 @@ npm run test:suite
 - Phase E (no database needed): repeats the batch and audit checks on the in-memory store, and checks that the health report says `ok` in memory mode.
 
 The real MongoDB tests use a temporary server (the same one as the other database tests). If it cannot start, those tests skip with the reason shown. Phase E always runs, so the suite still proves something on a machine with no database.
+
+## Branch certification (Day 22)
+
+The production readiness certification for this branch is in `docs/DAY22_CERTIFICATION.md`. It lists the collections, indexes, retention and write settings, and the merge runbook for the lead.
+
+To print the facts the document is built from, run:
+
+```
+npm run certify
+```
+
+The script is `tools/branchCertification.js`. It only reads the repository (git history, package.json, the model and index files, and `.env.example`). It makes no network or database calls and never reads `.env`. To include the test totals, save a full `npm test` output to a file outside the repository and pass it in:
+
+```
+npm run certify -- --test-log=/path/to/saved-test-output.txt
+```
